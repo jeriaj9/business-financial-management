@@ -22,7 +22,7 @@ export function NativeSelect({ options, placeholder, className, onValueChange, v
       <select
         value={value ?? ""}
         onChange={(e) => onValueChange?.(e.target.value)}
-        className="h-8 w-full appearance-none rounded-lg border border-input bg-transparent pl-2.5 pr-8 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30 [&>option]:bg-popover [&>option]:text-popover-foreground"
+        className="h-8 w-full appearance-none rounded-lg border border-input bg-transparent pl-2.5 pr-8 text-base md:text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30 [&>option]:bg-popover [&>option]:text-popover-foreground"
         {...props}
       >
         {placeholder !== undefined && (

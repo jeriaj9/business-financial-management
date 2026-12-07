@@ -19,6 +19,7 @@ import {
 import { brand } from "@/config/brand";
 import { landing as t } from "@/i18n/landing.es";
 import { BrandMark } from "@/components/app/BrandMark";
+import { InstallAppButton } from "@/components/pwa/PwaProvider";
 
 const featureIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   rentabilidad: BarChart3,
@@ -290,12 +291,13 @@ export default function LandingPage() {
             <BrandMark showName={false} />
             <span>{brand.name} · {brand.tagline}</span>
           </div>
-          <div className="flex gap-4">
-            <Link href="/login" className="hover:text-foreground">Iniciar sesión</Link>
-            <Link href="/registro" className="hover:text-foreground">Crear cuenta</Link>
-            <Link href="/distribuidor" className="hover:text-foreground">Portal de distribuidores</Link>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link href="/login" className="hover:text-foreground">Iniciar sesión</Link>
+              <Link href="/registro" className="hover:text-foreground">Crear cuenta</Link>
+              <Link href="/distribuidor" className="hover:text-foreground">Portal de distribuidores</Link>
+              <InstallAppButton variant="footer" />
+            </div>
           </div>
-        </div>
       </footer>
     </div>
   );

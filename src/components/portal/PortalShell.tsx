@@ -7,6 +7,7 @@ import { Building2, LogOut } from "lucide-react";
 import { useAuth, type PortalAccount } from "@/components/auth/AuthProvider";
 import { IdentityError } from "@/components/auth/IdentityError";
 import { BrandMark } from "@/components/app/BrandMark";
+import { InstallAppButton } from "@/components/pwa/PwaProvider";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { EmptyState, LoadingState } from "@/components/ui/page";
@@ -98,6 +99,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                   options={portalAccounts.map((a) => ({ value: a.distributor_id, label: `${a.company_name} (${a.distributor_name})` }))}
                 />
               )}
+              <InstallAppButton variant="header" />
               {profile?.company_id && <Button variant="ghost" size="sm" onClick={() => router.push("/app")}>Mi empresa</Button>}
               <Button variant="ghost" size="sm" onClick={() => signOut()}><LogOut className="h-4 w-4" /> Salir</Button>
             </div>
@@ -120,7 +122,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
         </header>
-        <main key={account.distributor_id} className="mx-auto max-w-6xl px-4 py-6 md:py-8">{children}</main>
+        <main key={account.distributor_id} className="mx-auto max-w-6xl px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:py-8">{children}</main>
       </div>
     </PortalContext.Provider>
   );

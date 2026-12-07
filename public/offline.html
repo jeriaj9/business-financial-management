@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>Sin conexión · Rinde</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #0a0a0a;
+        color: #fafafa;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        width: 100%;
+        max-width: 400px;
+        background: #141414;
+        border: 1px solid #262626;
+        border-radius: 16px;
+        padding: 32px;
+        text-align: center;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        background: linear-gradient(145deg, #f8ac3d 0%, #df7b0c 100%);
+        color: #201308;
+        margin-bottom: 20px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 1.25rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 0.9375rem;
+        line-height: 1.55;
+        color: #a3a3a3;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 42px;
+        border: 0;
+        border-radius: 10px;
+        background: #f8ac3d;
+        color: #201308;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        filter: brightness(1.05);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 18 L9.5 11.5 L13 15 L20 6" />
+          <path d="M15 6 h5 v5" />
+        </svg>
+      </div>
+      <h1>Sin conexión a internet</h1>
+      <p>
+        Rinde necesita conexión para consultar y guardar los datos reales de tu negocio de forma segura. Revisa tu red e inténtalo de nuevo.
+      </p>
+      <button type="button" onclick="window.location.reload()">Reintentar</button>
+    </main>
+    <script>
+      window.addEventListener("online", () => window.location.reload());
+    </script>
+  </body>
+</html>

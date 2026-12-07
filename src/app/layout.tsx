@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { brand } from "@/config/brand";
 import { AuthProvider } from "@/components/auth/AuthProvider";
+import { PwaProvider } from "@/components/pwa/PwaProvider";
 import { Toaster } from "@/components/ui/toaster";
 
 const geistSans = Geist({
@@ -15,12 +16,29 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#0a0a0a",
+  colorScheme: "dark",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
+  applicationName: brand.name,
   title: {
     default: `${brand.name} — ${brand.tagline}`,
     template: `%s · ${brand.name}`,
   },
   description: brand.shortDescription,
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: brand.name,
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export default function RootLayout({
@@ -36,7 +54,9 @@ export default function RootLayout({
     >
       <body className="min-h-dvh bg-background">
         <AuthProvider>
-          <Toaster>{children}</Toaster>
+          <Toaster>
+            <PwaProvider>{children}</PwaProvider>
+          </Toaster>
         </AuthProvider>
       </body>
     </html>
