@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 
 export interface FormFieldProps extends React.ComponentProps<"input"> {
   label?: React.ReactNode;
+  labelExtra?: React.ReactNode;
   description?: React.ReactNode;
   error?: string;
   id?: string;
@@ -12,14 +13,21 @@ export interface FormFieldProps extends React.ComponentProps<"input"> {
 }
 
 export const FormField = React.forwardRef<HTMLInputElement, FormFieldProps>(
-  ({ label, description, error, id, containerClassName, className, ...props }, ref) => {
+  ({ label, labelExtra, description, error, id, containerClassName, className, ...props }, ref) => {
     // Generate a unique ID if one isn't provided, useful for linking label and input
     const generatedId = React.useId();
     const inputId = id || generatedId;
 
     return (
       <div className={cn("grid gap-2", containerClassName)}>
-        {label && <Label htmlFor={inputId}>{label}</Label>}
+        {labelExtra ? (
+          <div className="flex items-center justify-between gap-2">
+            {label && <Label htmlFor={inputId}>{label}</Label>}
+            {labelExtra}
+          </div>
+        ) : (
+          label && <Label htmlFor={inputId}>{label}</Label>
+        )}
         <Input
           id={inputId}
           ref={ref}

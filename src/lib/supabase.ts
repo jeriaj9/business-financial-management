@@ -51,6 +51,29 @@ const url = supabaseUrl || 'https://placeholder.supabase.co';
 const key = supabaseKey || 'placeholder';
 
 /**
+ * Capture recovery callback state synchronously before gotrue-js clears `window.location.hash`
+ * during client initialization.
+ */
+export const initialRecoveryUrlState = (() => {
+  if (typeof window === 'undefined') {
+    return { isRecovery: false, errorDescription: null as string | null };
+  }
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const searchParams = new URLSearchParams(window.location.search);
+  const errorDescription =
+    hashParams.get('error_description') ||
+    searchParams.get('error_description') ||
+    hashParams.get('error_code') ||
+    searchParams.get('error_code') ||
+    hashParams.get('error') ||
+    searchParams.get('error');
+  const isRecovery =
+    hashParams.get('type') === 'recovery' ||
+    searchParams.get('type') === 'recovery';
+  return { isRecovery, errorDescription };
+})();
+
+/**
  * Sign-in, sign-up, sign-out and session events. gotrue-js serializes its work behind a lock;
  * the default one is shared by every tab, so a stale or frozen tab could hold it forever and
  * block this one. The in-tab lock avoids that (Supabase tolerates concurrent token refreshes).

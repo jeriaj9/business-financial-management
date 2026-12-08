@@ -16,7 +16,7 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
-  const { user, profile, portalAccounts, status, refresh } = useAuth();
+  const { user, profile, portalAccounts, status, recoveryMode, refresh } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -24,8 +24,8 @@ function LoginForm() {
 
   // Signed in and identity known: send the user to the right portal
   useEffect(() => {
-    if (status === "ready" && user) router.replace(homeFor(profile, portalAccounts, next));
-  }, [status, user, profile, portalAccounts, next, router]);
+    if (status === "ready" && user && !recoveryMode) router.replace(homeFor(profile, portalAccounts, next));
+  }, [status, user, profile, portalAccounts, next, recoveryMode, router]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +43,7 @@ function LoginForm() {
   };
 
   // Already signed in: wait for the redirect instead of flashing the form
-  if (user && status !== "error") return <LoadingState label="Entrando…" />;
+  if (user && !recoveryMode && status !== "error") return <LoadingState label="Entrando…" />;
 
   return (
     <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
@@ -58,7 +58,22 @@ function LoginForm() {
 
       <form onSubmit={onSubmit} className="mt-6 grid gap-4">
         <FormField label="Correo electrónico" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <FormField label="Contraseña" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <FormField
+          label="Contraseña"
+          labelExtra={
+            <Link
+              href={email.trim() ? `/recuperar?email=${encodeURIComponent(email.trim())}` : "/recuperar"}
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              ¿Olvidaste tu contraseña?
+            </Link>
+          }
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
         {error && <Callout tone="danger">{error}</Callout>}
         <Button type="submit" size="lg" className="h-10 bg-brand text-brand-foreground hover:bg-brand/90" disabled={submitting}>
           {submitting && <Loader2 className="h-4 w-4 animate-spin" />} Entrar

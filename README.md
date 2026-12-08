@@ -100,9 +100,10 @@ Las migraciones 0006–0011 cambian el modelo de datos y migran las ventas exist
 5. **Verificación posterior**: ejecuta `supabase/checks/postflight_produccion.sql` en el SQL Editor.
    Todo debe salir `OK`; confirma, entre otras cosas, que todas las ventas anteriores quedaron como
    facturas por el mismo total.
-6. **Auth**: en Supabase → Authentication → URL Configuration, agrega la URL del sitio y
-   `https://<dominio>/invitacion/*` a las URLs de redirección (las usan los enlaces de invitación
-   cuando la confirmación por correo está activa).
+6. **Auth**: en Supabase → Authentication → URL Configuration, agrega la URL del sitio,
+   `https://<dominio>/restablecer` (recuperación de contraseña) y `https://<dominio>/invitacion/*`
+   a las URLs de redirección (las usan los enlaces de recuperación y de invitación cuando la confirmación
+   por correo está activa).
 7. **Desplegar la web** con las mismas variables de entorno. Las rutas antiguas en inglés
    (`/sales`, `/products`, …) redirigen a las nuevas.
 

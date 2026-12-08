@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { Loader2, Store, Users } from "lucide-react";
@@ -136,7 +137,24 @@ export default function InvitationPage({ params }: { params: Promise<{ token: st
           </div>
           {mode === "signup" && <FormField label="Tu nombre" required value={fullName} onChange={(e) => setFullName(e.target.value)} />}
           <FormField label="Correo electrónico" type="email" required value={preview.email ?? email} disabled={!!preview.email} onChange={(e) => setEmail(e.target.value)} />
-          <FormField label="Contraseña" type="password" required minLength={mode === "signup" ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <FormField
+            label="Contraseña"
+            labelExtra={
+              mode === "login" ? (
+                <Link
+                  href={(preview.email ?? email).trim() ? `/recuperar?email=${encodeURIComponent((preview.email ?? email).trim())}` : "/recuperar"}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              ) : undefined
+            }
+            type="password"
+            required
+            minLength={mode === "signup" ? 8 : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
           {error && <Callout tone="danger">{error}</Callout>}
           <Button type="submit" size="lg" className="h-10 bg-brand text-brand-foreground hover:bg-brand/90" disabled={busy}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} {mode === "signup" ? "Crear cuenta y aceptar" : "Entrar y aceptar"}

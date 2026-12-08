@@ -1,7 +1,8 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { supabaseAuth, readStoredSession, isSessionExpired } from '@/lib/supabase';
+import { useRouter } from 'next/navigation';
+import { supabaseAuth, readStoredSession, isSessionExpired, initialRecoveryUrlState } from '@/lib/supabase';
 
 export interface BusinessProfile {
   id: string;
@@ -37,6 +38,8 @@ type AuthContextType = {
   portalAccounts: PortalAccount[];
   loading: boolean;
   status: IdentityStatus;
+  recoveryMode: boolean;
+  clearRecovery: () => void;
   /** Reloads profile and portal access, for the given user or the current one. */
   refresh: (sessionUser?: SessionUser | null) => Promise<void>;
   /** Signs out and navigates to `redirectTo` (default: the login page). */
@@ -49,6 +52,8 @@ const AuthContext = createContext<AuthContextType>({
   portalAccounts: [],
   loading: true,
   status: 'loading',
+  recoveryMode: false,
+  clearRecovery: () => {},
   refresh: async () => {},
   signOut: async () => {},
 });
@@ -96,13 +101,17 @@ async function loadIdentity(userId: string): Promise<{ profile: BusinessProfile 
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [portalAccounts, setPortalAccounts] = useState<PortalAccount[]>([]);
   const [status, setStatus] = useState<IdentityStatus>('loading');
+  const [recoveryMode, setRecoveryMode] = useState<boolean>(() => initialRecoveryUrlState.isRecovery);
   const userRef = useRef<SessionUser | null>(null);
   const statusRef = useRef<IdentityStatus>('loading');
   const requestRef = useRef(0);
+
+  const clearRecovery = useCallback(() => setRecoveryMode(false), []);
 
   const updateStatus = useCallback((next: IdentityStatus) => {
     statusRef.current = next;
@@ -149,10 +158,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     let resolved = false;
 
+    if (initialRecoveryUrlState.isRecovery && typeof window !== 'undefined' && !window.location.pathname.startsWith('/restablecer')) {
+      const suffix = initialRecoveryUrlState.errorDescription
+        ? `?error_description=${encodeURIComponent(initialRecoveryUrlState.errorDescription)}`
+        : '';
+      router.replace(`/restablecer${suffix}`);
+    }
+
     // onAuthStateChange is the single source of truth (avoids Strict Mode getSession deadlocks)
     const { data: { subscription } } = supabaseAuth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       resolved = true;
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/restablecer')) {
+          router.replace('/restablecer');
+        }
+      }
       if (event === 'TOKEN_REFRESHED' && session?.user && session.user.id === userRef.current?.id) return;
       const next = session?.user ? { id: session.user.id, email: session.user.email } : null;
       // Same user already loaded (e.g. right after an explicit refresh from the login form)
@@ -193,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(safetyTimer);
       subscription.unsubscribe();
     };
-  }, [applyIdentity]);
+  }, [applyIdentity, router]);
 
   const refresh = useCallback(async (sessionUser?: SessionUser | null) => {
     const target = sessionUser ?? userRef.current;
@@ -204,12 +226,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // A stale session (e.g. revoked on the server) can make the remote sign-out fail; clear it locally anyway
     const { error } = await supabaseAuth.signOut();
     if (error) await supabaseAuth.signOut({ scope: 'local' });
+    setRecoveryMode(false);
     await applyIdentity(null);
     window.location.href = redirectTo;
   }, [applyIdentity]);
 
   return (
-    <AuthContext.Provider value={{ user, profile, portalAccounts, loading: status === 'loading', status, refresh, signOut }}>
+    <AuthContext.Provider value={{ user, profile, portalAccounts, loading: status === 'loading', status, recoveryMode, clearRecovery, refresh, signOut }}>
       {children}
     </AuthContext.Provider>
   );
