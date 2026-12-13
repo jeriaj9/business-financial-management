@@ -3,15 +3,16 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { KeyRound, Loader2 } from "lucide-react";
+import { CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import {
   PASSWORD_MIN_LENGTH,
+  establishRecoverySession,
   parseRecoveryCallbackParams,
+  requestPasswordReset,
   updateUserPassword,
   validatePasswordReset,
-  verifyRecoveryToken,
 } from "@/lib/auth/passwordRecovery";
-import { initialRecoveryUrlState } from "@/lib/supabase";
+import { initialRecoveryUrlState, readStoredSession } from "@/lib/supabase";
 import { friendlyError } from "@/lib/errors";
 import { homeFor, useAuth } from "@/components/auth/AuthProvider";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,14 +24,16 @@ import { cn } from "@/lib/utils";
 function ResetPasswordForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const { user, profile, portalAccounts, status, refresh, clearRecovery } = useAuth();
+  const { user, profile, portalAccounts, status, recoveryMode, refresh, clearRecovery } = useAuth();
   const toast = useToast();
 
   const tokenHash =
-    params.get("type") === "recovery" || params.has("token_hash")
+    (params.get("type") === "recovery" || params.has("token_hash")
       ? params.get("token_hash")
-      : null;
-  const code = params.get("code");
+      : null) ?? initialRecoveryUrlState.tokenHash;
+  const code = params.get("code") ?? initialRecoveryUrlState.code;
+  const capturedAccessToken = initialRecoveryUrlState.accessToken;
+  const capturedRefreshToken = initialRecoveryUrlState.refreshToken;
 
   const [initialCallbackError] = useState<string | null>(() => {
     const search = typeof window !== "undefined" ? window.location.search : params.toString();
@@ -44,9 +47,17 @@ function ResetPasswordForm() {
     return rawError ? friendlyError(new Error(rawError)) : null;
   });
 
-  const [verifying, setVerifying] = useState<boolean>(
-    () => !initialCallbackError && Boolean(tokenHash || code)
-  );
+  const needsExchange =
+    !initialCallbackError &&
+    Boolean(
+      tokenHash ||
+        code ||
+        (capturedAccessToken &&
+          capturedRefreshToken &&
+          readStoredSession()?.access_token !== capturedAccessToken)
+    );
+
+  const [verifying, setVerifying] = useState<boolean>(() => needsExchange);
   const [verifyError, setVerifyError] = useState<string | null>(initialCallbackError);
   const verifiedRef = useRef(false);
 
@@ -54,11 +65,19 @@ function ResetPasswordForm() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [completed, setCompleted] = useState(false);
+  const [sendingResetLink, setSendingResetLink] = useState(false);
+  const [resetLinkSent, setResetLinkSent] = useState(false);
 
   useEffect(() => {
-    if (verifiedRef.current || initialCallbackError || (!tokenHash && !code)) return;
+    if (verifiedRef.current || !needsExchange) return;
     verifiedRef.current = true;
-    verifyRecoveryToken({ tokenHash, code })
+    establishRecoverySession({
+      accessToken: capturedAccessToken,
+      refreshToken: capturedRefreshToken,
+      tokenHash,
+      code,
+    })
       .then(() => {
         if (typeof window !== "undefined") {
           window.history.replaceState(window.history.state, "", window.location.pathname);
@@ -70,7 +89,16 @@ function ResetPasswordForm() {
       .finally(() => {
         setVerifying(false);
       });
-  }, [initialCallbackError, tokenHash, code]);
+  }, [needsExchange, capturedAccessToken, capturedRefreshToken, tokenHash, code]);
+
+  useEffect(() => {
+    if (!completed) return;
+    if (status === "ready" && user) {
+      router.replace(homeFor(profile, portalAccounts));
+    } else if (status === "error") {
+      router.replace("/login");
+    }
+  }, [completed, status, user, profile, portalAccounts, router]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,17 +110,45 @@ function ResetPasswordForm() {
 
     setSubmitting(true);
     setFormError(null);
+    setResetLinkSent(false);
     try {
       const updated = await updateUserPassword(password);
       clearRecovery();
+      setCompleted(true);
+      toast.success("Contraseña actualizada", "Tu nueva contraseña ya está activa.");
       await refresh(updated);
-      toast.success("Contraseña actualizada", "Ya puedes continuar en tu cuenta.");
-      router.replace(status === "ready" ? homeFor(profile, portalAccounts) : "/login");
     } catch (err) {
       setFormError(friendlyError(err));
       setSubmitting(false);
     }
   };
+
+  const handleSendResetLink = async () => {
+    if (!user?.email) return;
+    setSendingResetLink(true);
+    try {
+      await requestPasswordReset(user.email);
+      setResetLinkSent(true);
+      toast.success("Enlace enviado", `Revisa ${user.email} para continuar.`);
+    } catch (err) {
+      setFormError(friendlyError(err));
+    } finally {
+      setSendingResetLink(false);
+    }
+  };
+
+  if (completed) {
+    return (
+      <div className="rounded-2xl border bg-card p-6 text-center shadow-sm sm:p-8">
+        <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
+        <h1 className="mt-4 text-xl font-semibold">Contraseña actualizada</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Entrando a tu cuenta…</p>
+        <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mt-6 h-10 w-full")}>
+          Continuar
+        </Link>
+      </div>
+    );
+  }
 
   if (verifying || (status === "loading" && !verifyError)) {
     return <LoadingState label="Verificando enlace de recuperación…" />;
@@ -124,6 +180,8 @@ function ResetPasswordForm() {
       </div>
     );
   }
+
+  const needsEmailReauth = Boolean(formError?.includes("nuevo enlace de recuperación") && user?.email);
 
   return (
     <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
@@ -162,6 +220,16 @@ function ResetPasswordForm() {
           onChange={(e) => setConfirmPassword(e.target.value)}
         />
         {formError && <Callout tone="danger">{formError}</Callout>}
+        {needsEmailReauth && !resetLinkSent && (
+          <Button type="button" variant="outline" onClick={handleSendResetLink} disabled={sendingResetLink}>
+            {sendingResetLink && <Loader2 className="h-4 w-4 animate-spin" />} Enviar enlace a mi correo
+          </Button>
+        )}
+        {resetLinkSent && (
+          <Callout tone="success">
+            Te enviamos un enlace a <span className="font-medium text-foreground">{user?.email}</span> para confirmar el cambio.
+          </Callout>
+        )}
         <Button
           type="submit"
           size="lg"
@@ -171,6 +239,14 @@ function ResetPasswordForm() {
           {submitting && <Loader2 className="h-4 w-4 animate-spin" />} Guardar contraseña
         </Button>
       </form>
+
+      {!recoveryMode && user && status === "ready" && (
+        <div className="mt-6 border-t pt-4 text-center">
+          <Link href={homeFor(profile, portalAccounts)} className="text-sm text-muted-foreground hover:text-foreground">
+            Cancelar y volver
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

@@ -50,16 +50,37 @@ export function isSessionExpired(session: StoredSession | null): boolean {
 const url = supabaseUrl || 'https://placeholder.supabase.co';
 const key = supabaseKey || 'placeholder';
 
+export interface InitialRecoveryUrlState {
+  isRecovery: boolean;
+  accessToken: string | null;
+  refreshToken: string | null;
+  tokenHash: string | null;
+  code: string | null;
+  errorDescription: string | null;
+}
+
 /**
  * Capture recovery callback state synchronously before gotrue-js clears `window.location.hash`
  * during client initialization.
  */
-export const initialRecoveryUrlState = (() => {
+export const initialRecoveryUrlState: InitialRecoveryUrlState = (() => {
   if (typeof window === 'undefined') {
-    return { isRecovery: false, errorDescription: null as string | null };
+    return {
+      isRecovery: false,
+      accessToken: null,
+      refreshToken: null,
+      tokenHash: null,
+      code: null,
+      errorDescription: null,
+    };
   }
   const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const searchParams = new URLSearchParams(window.location.search);
+  const type = hashParams.get('type') ?? searchParams.get('type');
+  const accessToken = hashParams.get('access_token');
+  const refreshToken = hashParams.get('refresh_token');
+  const tokenHash = searchParams.get('token_hash') ?? hashParams.get('token_hash');
+  const code = searchParams.get('code');
   const errorDescription =
     hashParams.get('error_description') ||
     searchParams.get('error_description') ||
@@ -67,11 +88,22 @@ export const initialRecoveryUrlState = (() => {
     searchParams.get('error_code') ||
     hashParams.get('error') ||
     searchParams.get('error');
+  const onResetPath = window.location.pathname.startsWith('/restablecer');
   const isRecovery =
-    hashParams.get('type') === 'recovery' ||
-    searchParams.get('type') === 'recovery';
-  return { isRecovery, errorDescription };
+    type === 'recovery' ||
+    (onResetPath && Boolean(accessToken || tokenHash || code || errorDescription));
+  return { isRecovery, accessToken, refreshToken, tokenHash, code, errorDescription };
 })();
+
+/** Clears captured one-time URL recovery tokens from memory once consumed or finished. */
+export function clearInitialRecoveryTokens(): void {
+  initialRecoveryUrlState.accessToken = null;
+  initialRecoveryUrlState.refreshToken = null;
+  initialRecoveryUrlState.tokenHash = null;
+  initialRecoveryUrlState.code = null;
+  initialRecoveryUrlState.errorDescription = null;
+  initialRecoveryUrlState.isRecovery = false;
+}
 
 /**
  * Sign-in, sign-up, sign-out and session events. gotrue-js serializes its work behind a lock;

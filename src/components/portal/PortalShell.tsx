@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, LogOut } from "lucide-react";
+import { Building2, KeyRound, LogOut } from "lucide-react";
 import { useAuth, type PortalAccount } from "@/components/auth/AuthProvider";
 import { IdentityError } from "@/components/auth/IdentityError";
 import { BrandMark } from "@/components/app/BrandMark";
@@ -101,6 +101,10 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               )}
               <InstallAppButton variant="header" />
               {profile?.company_id && <Button variant="ghost" size="sm" onClick={() => router.push("/app")}>Mi empresa</Button>}
+              <Button variant="ghost" size="sm" onClick={() => router.push("/restablecer")}>
+                <KeyRound className="h-4 w-4" />
+                <span className="hidden sm:inline">Contraseña</span>
+              </Button>
               <Button variant="ghost" size="sm" onClick={() => signOut()}><LogOut className="h-4 w-4" /> Salir</Button>
             </div>
           </div>

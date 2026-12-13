@@ -1,8 +1,15 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { supabaseAuth, readStoredSession, isSessionExpired, initialRecoveryUrlState } from '@/lib/supabase';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  clearInitialRecoveryTokens,
+  initialRecoveryUrlState,
+  isSessionExpired,
+  readStoredSession,
+  supabaseAuth,
+} from '@/lib/supabase';
+import { LoadingState } from '@/components/ui/page';
 
 export interface BusinessProfile {
   id: string;
@@ -102,6 +109,7 @@ async function loadIdentity(userId: string): Promise<{ profile: BusinessProfile 
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [portalAccounts, setPortalAccounts] = useState<PortalAccount[]>([]);
@@ -111,7 +119,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const statusRef = useRef<IdentityStatus>('loading');
   const requestRef = useRef(0);
 
-  const clearRecovery = useCallback(() => setRecoveryMode(false), []);
+  const clearRecovery = useCallback(() => {
+    clearInitialRecoveryTokens();
+    setRecoveryMode(false);
+  }, []);
 
   const updateStatus = useCallback((next: IdentityStatus) => {
     statusRef.current = next;
@@ -134,9 +145,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // current screen; a different user must not be routed until we know what they can access.
     const silent = sessionUser.id === userRef.current?.id && statusRef.current === 'ready';
     userRef.current = sessionUser;
+    setUser(sessionUser);
     if (!silent) {
       updateStatus('loading');
-      setUser(sessionUser);
     }
     try {
       const identity = await loadIdentity(sessionUser.id);
@@ -158,22 +169,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     let resolved = false;
 
-    if (initialRecoveryUrlState.isRecovery && typeof window !== 'undefined' && !window.location.pathname.startsWith('/restablecer')) {
-      const suffix = initialRecoveryUrlState.errorDescription
-        ? `?error_description=${encodeURIComponent(initialRecoveryUrlState.errorDescription)}`
-        : '';
-      router.replace(`/restablecer${suffix}`);
+    const routeToResetIfRecovery = () => {
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/restablecer')) {
+        const suffix = initialRecoveryUrlState.errorDescription
+          ? `?error_description=${encodeURIComponent(initialRecoveryUrlState.errorDescription)}`
+          : '';
+        router.replace(`/restablecer${suffix}`);
+      }
+    };
+
+    if (
+      initialRecoveryUrlState.isRecovery &&
+      initialRecoveryUrlState.errorDescription &&
+      !initialRecoveryUrlState.accessToken
+    ) {
+      routeToResetIfRecovery();
     }
 
     // onAuthStateChange is the single source of truth (avoids Strict Mode getSession deadlocks)
     const { data: { subscription } } = supabaseAuth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       resolved = true;
-      if (event === 'PASSWORD_RECOVERY') {
+      if (event === 'PASSWORD_RECOVERY' || (event === 'INITIAL_SESSION' && initialRecoveryUrlState.isRecovery)) {
         setRecoveryMode(true);
-        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/restablecer')) {
-          router.replace('/restablecer');
+        if (!session && initialRecoveryUrlState.accessToken && initialRecoveryUrlState.refreshToken) {
+          const { accessToken, refreshToken } = initialRecoveryUrlState;
+          initialRecoveryUrlState.accessToken = null;
+          initialRecoveryUrlState.refreshToken = null;
+          setTimeout(() => {
+            if (!mounted) return;
+            void supabaseAuth
+              .setSession({ access_token: accessToken, refresh_token: refreshToken })
+              .finally(() => {
+                if (mounted) routeToResetIfRecovery();
+              });
+          }, 0);
+          return;
         }
+        routeToResetIfRecovery();
       }
       if (event === 'TOKEN_REFRESHED' && session?.user && session.user.id === userRef.current?.id) return;
       const next = session?.user ? { id: session.user.id, email: session.user.email } : null;
@@ -186,20 +219,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     // Fallback: if INITIAL_SESSION does not arrive quickly (multi-tab lock deadlocks), use the
-    // stored session, but only while its token is still valid.
-    const fallbackTimer = setTimeout(() => {
-      if (!mounted || resolved) return;
-      const stored = readStoredSession();
-      if (!stored?.user) {
-        resolved = true;
-        void applyIdentity(null);
-      } else if (!isSessionExpired(stored)) {
-        resolved = true;
-        console.warn('Auth state change took too long; using the stored session.');
-        void applyIdentity({ id: stored.user.id, email: stored.user.email });
-      }
-      // An expired token is being refreshed by gotrue-js; wait for its event
-    }, 1500);
+    // stored session, but only while its token is still valid. Skip when a URL auth callback is
+    // still exchanging tokens over the network.
+    const hasPendingAuthCallback =
+      initialRecoveryUrlState.isRecovery ||
+      Boolean(
+        initialRecoveryUrlState.accessToken ||
+          initialRecoveryUrlState.tokenHash ||
+          initialRecoveryUrlState.code
+      );
+    const fallbackTimer = hasPendingAuthCallback
+      ? null
+      : setTimeout(() => {
+          if (!mounted || resolved) return;
+          const stored = readStoredSession();
+          if (!stored?.user) {
+            resolved = true;
+            void applyIdentity(null);
+          } else if (!isSessionExpired(stored)) {
+            resolved = true;
+            console.warn('Auth state change took too long; using the stored session.');
+            void applyIdentity({ id: stored.user.id, email: stored.user.email });
+          }
+          // An expired token is being refreshed by gotrue-js; wait for its event
+        }, 1500);
 
     // Safety net: never stay on the loading screen forever
     const safetyTimer = setTimeout(() => {
@@ -211,7 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       mounted = false;
-      clearTimeout(fallbackTimer);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
       clearTimeout(safetyTimer);
       subscription.unsubscribe();
     };
@@ -226,6 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // A stale session (e.g. revoked on the server) can make the remote sign-out fail; clear it locally anyway
     const { error } = await supabaseAuth.signOut();
     if (error) await supabaseAuth.signOut({ scope: 'local' });
+    clearInitialRecoveryTokens();
     setRecoveryMode(false);
     await applyIdentity(null);
     window.location.href = redirectTo;
@@ -233,7 +277,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ user, profile, portalAccounts, loading: status === 'loading', status, recoveryMode, clearRecovery, refresh, signOut }}>
-      {children}
+      {recoveryMode && !pathname.startsWith('/restablecer') ? (
+        <LoadingState label="Verificando enlace de recuperación…" className="h-dvh" />
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 }

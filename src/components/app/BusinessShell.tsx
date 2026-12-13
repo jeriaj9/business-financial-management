@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import useSWR from "swr";
-import { Download, LogOut, Menu, Store, User } from "lucide-react";
+import { Download, KeyRound, LogOut, Menu, Store, User } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { IdentityError } from "@/components/auth/IdentityError";
 import { BrandMark } from "@/components/app/BrandMark";
@@ -154,7 +154,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     <Store className="mr-2 h-4 w-4" /> Portal de distribuidor
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onClick={() => signOut()} className="text-red-400">
+                <DropdownMenuItem onClick={() => router.push("/restablecer")}>
+                <KeyRound className="mr-2 h-4 w-4" /> Cambiar contraseña
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => signOut()} className="text-red-400">
                   <LogOut className="mr-2 h-4 w-4" /> {es.common.signOut}
                 </DropdownMenuItem>
               </DropdownMenuContent>
